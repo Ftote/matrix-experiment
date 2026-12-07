@@ -4,7 +4,7 @@
 Author: Tote
 Date: 7 December 2026
 
-Status: draft, to be validated by the author and timestamped in Bitcoin before any data is collected. Any change after that creates a new version.
+Status: validated by the author on 7 December 2026. Timestamped in Bitcoin; no data is collected before the proof is anchored in a Bitcoin block. Any change after that creates a new version.
 
 ---
 
