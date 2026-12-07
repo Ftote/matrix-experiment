@@ -139,3 +139,5 @@ Diagnostics (`code/diagnostics/q_trace.py`, same method as `q1_trace.py`; `q_pai
 
 **Q2 verdict under protocol v1.1:** every Q2 failure traces to a known hardware effect or to one specific pair of qubits on one specific chip (rule 4). Nothing seen on Q1 is reproduced on Q2, and nothing seen on Q2 exists on Q1 (rule 5). **No anomaly. H0 is kept:** within the limits of this experiment, the randomness of IBM's qubits is indistinguishable from true randomness.
 Stated openly: the prediction written before the analysis named the faulty qubits correctly for the drift and the neighbour pair, but not the 44-77 pair, which was explained only after the fact by comparing with the other chip.
+
+- Private GitHub repository created: `Ftote/matrix-experiment` (protocols, timestamp proofs, code, journal; `secret/` and `data/` excluded). `.gitattributes` keeps every file byte for byte, checked: the committed `PROTOCOL_v1.1.md` still hashes to `fd504edb…9366`.

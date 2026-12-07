@@ -14,7 +14,7 @@
 - [x] Upgrade the v1.1 timestamp proof (sealed in Bitcoin block 978843, 6 Dec 2026)
 - [x] Write the IBM collection code (`code/collect.py`)
 - [x] Measure the real shot rate (pilot job, 6 Dec 2026: 261 µs per shot, 28 s billed per 100,000 shots)
-- [ ] Create the private GitHub repository (`secret/` and `data/` excluded)
+- [x] Create the private GitHub repository (github.com/Ftote/matrix-experiment, 7 Dec 2026; `secret/` and `data/` excluded, bytes kept exact so the sealed protocols still match their SHA-256)
 
 ## Ideas for after the main experiment
 
