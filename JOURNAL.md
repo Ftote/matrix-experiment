@@ -165,3 +165,18 @@ Stated openly: the prediction written before the analysis named the faulty qubit
 - Background watcher: checks the AI proof every 10 min; runs the predictor on Q1 and Q2 only once `BitcoinBlockHeaderAttestation` appears in the proof (otherwise it stops after 8 h with the data closed). Log `data/ai/patterns_Q.log`.
 - **Follow-ups protocol v1.0 validated by Tote and sealed.** SHA-256 in `PROTOCOL_FOLLOWUPS_v1.0.md.sha256`, submitted to OpenTimestamps at 14:55 (Bali time), pending Bitcoin confirmation. Collection starts only once the proof is anchored in a block.
 - Analysis code for follow-ups 2 and 3 written before any data (`code/followups/analyze_followups.py`) and checked on simulated data (`selftest`): independent machines, no link (0 of 4 simultaneous pairs, 1 of 12 mismatched, the chance level allowed); a planted link r = 0.03 is found in 4 of 4 pairs. A true mixture passes test 3a on every qubit; 1% extra middle shots on one qubit and a readout noise shared by two qubits are caught, the shared noise only in the residuals (not in the bits). Implementation choices fixed now: template noise included in the 3a chi-square; residuals centered per qubit, job and cloud; leakage flags get a Fisher exact p value against the nearest of Z and X (first version flagged 3 of 20 qubits on perfect data, because Z and X leak almost never).
+
+## 7 December 2026 (evening): AI follow-up on quantum data
+
+- Both proofs anchored in Bitcoin, about 6.5 hours after submission (slower than the usual 1 to 2 hours): AI protocol in blocks 979129, 979132 and 979143; follow-ups protocol anchored at the same check (21:13 Bali time). The watcher opened Q1 and Q2 only after the AI proof showed a Bitcoin attestation.
+- **Pattern-memory predictor on Q1 and Q2** (`data/ai/patterns_Q.log`, results `data/ai/patterns/Q1_extracted.json`, `Q2_extracted.json`; threshold z = 3.42, level 3.1e-4):
+
+| L | trained Q1, Q1 test | trained Q1, **Q2** | trained Q2, Q2 test | trained Q2, **Q1** |
+|---|---|---|---|---|
+| 3 | 50.047% z=+3.7 * | 49.999% z=-0.3 | 50.030% z=+2.3 | 49.995% z=-0.9 |
+| 4 | 50.048% z=+3.7 * | 49.998% z=-0.5 | 50.004% z=+0.3 | 49.998% z=-0.3 |
+| 6 | 50.040% z=+3.2 | 49.998% z=-0.3 | 50.007% z=+0.5 | 49.994% z=-1.2 |
+| 8 to 24 | all within z = -1.2 to +1.9 | all within -1.9 to +0.7 | all within -0.7 to +1.3 | all within -0.4 to +1.0 |
+
+- Cross-machine: no predictor guesses the other machine better than 50%, in either direction (largest z = +1.0). **No anomaly; H0 kept.**
+- Same machine: on Q1 (ibm_kingston), L = 3 and 4 are significant (z = +3.7): a **machine-specific pattern**. Checked against hardware (`code/diagnostics/ai_q1_without_flagged.py`): on Q1's extracted stream without the 18 qubits traced to hardware in v1.1, the pattern disappears (L = 3: z = +0.8; L = 4: z = -1.0; L = 6: z = -0.8). In the extracted stream, consecutive bits are neighbouring qubits of the same pair of shots, so crosstalk between neighbours (112-113 and the others) makes the next bit slightly predictable from the previous ones. It is the same hardware effect v1.1 found on Q1, rediscovered by the predictor without being told where to look.
