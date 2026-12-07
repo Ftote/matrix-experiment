@@ -1,0 +1,141 @@
+# Lab journal
+
+One entry per working session: what was done, what was decided, what went wrong. Dates in local time (Bali).
+
+---
+
+## 4 December 2026
+
+- Starting point: a YouTube video built on Roman Yampolskiy's paper *How to Hack the Simulation?* (2023).
+- Chosen experiment: test whether quantum randomness hides the structure a computer generator would leave.
+- Protocol v0.1 drafted (`PROTOCOL.md`). Waiting for validation before timestamping.
+
+## 4 December 2026 (evening)
+
+- Protocol validated by Tote. Decisions: free IBM tier first, paid access allowed if needed (amount approved before paying); results published whatever they are; author Tote.
+- Protocol frozen as v1.0. SHA-256: `88e525d5d7ae66cc6656c0643ecb55aa34d2c04568367a31c5eec335c5ccf95b`
+- Submitted to four OpenTimestamps calendars at 20:36 (Bali time). Proof file: `PROTOCOL.md.ots`. Status: pending, waiting for the Bitcoin block that will seal it (a few hours).
+- Hiccup: the Python OpenTimestamps client crashes on Windows (missing OpenSSL library). Used the official JavaScript client instead (`npx opentimestamps`).
+- Next: upgrade the proof once confirmed, then step 2, code tested on the controls only.
+
+## 5 December 2026
+
+- Timestamp proof upgraded: `PROTOCOL.md.ots` now complete. Verification: "Bitcoin block 978756 attests existence as of 2026-12-04". Protocol v1.0 is sealed.
+- Read the two closest prior studies (Root and Becker 2024 on IBM, Gnatowski et al. 2025 on IQM). Notes and consequences in `LITERATURE.md`.
+- Decision: save the machine's calibration data with every job, to explain the expected bias toward 0 with numbers. Protocol unchanged.
+- Publication plan discussed: GitHub + Zenodo (DOI) at the end, arXiv only if results deserve it. OSF preregistration optional, to decide before IBM collection.
+- Step 2 started: code in `code/`, test environment in `docker/` (Ubuntu 24.04, official NIST sts 2.1.2 zip SHA-256 `0238d2f1d26e120e3cc748ed2d4c674cdc636de37fc4027c76cc2a394fff9157`, TestU01 1.2.3 from Ubuntu packages).
+- Implementation choices (within the protocol):
+  - Controls imitate a simulator: one generator output per shot and per qubit, outcome = most significant bit (the equivalent of "u < 0.5"). RANDU seed 1, Mersenne Twister seed 20261204 (numpy MT19937).
+  - Controls use the same layout as the real data (156 qubits, 100,000 shots per job) and the same pipeline.
+  - Von Neumann pairs = consecutive shots of the same qubit inside a job. Output order: job, pair of shots, qubit.
+  - Correlation map uses the raw data; Bonferroni at 0.01 across all pair, lag-1 and drift tests.
+  - TestU01: a p value counts as a failure beyond [0.001/N, 1 - 0.001/N], N = number of statistics of the battery.
+- Hiccups: Debian has no TestU01 package (switched to Ubuntu); the NIST `assess` program returns exit code 1 even on success, so the pipeline checks the report instead.
+- Smoke test (2 million bits): whole chain works. Alphabit already catches RANDU (RandomWalk1 J, p = 3.3e-5).
+- Full control run launched: 3 controls x 100 million extracted bits.
+- Decision (Tote): no OSF preregistration. The OpenTimestamps seal in Bitcoin block 978756 is the preregistration.
+
+## 5 December 2026 (afternoon): first real result, and the protocol stop rule fires
+
+- Full control run done (3 x 100 million extracted bits, 156-qubit layout, 26 jobs each, 6 to 9 minutes per control).
+- **C1 (RANDU) passed every test** after von Neumann extraction: correlation map, compression, NIST (1 of 188 subtests flagged, chance level), Rabbit, Alphabit. C2 (Mersenne Twister) also passed everything; C3 (os.urandom) passed everything.
+- Protocol section 6: "If C1 passes, the test chain is broken. The analysis stops." Analysis stopped.
+- Diagnosis: the **raw** RANDU stream (before extraction) fails massively: Alphabit MultinomialBitsOver p < 1e-300, Rabbit Run of bits p < 1e-300. Raw os.urandom and raw Mersenne Twister pass. So the test batteries work; it is **our extraction step that erases RANDU's signature**: von Neumann pairs two shots of the same qubit, which are 156 generator outputs apart, and RANDU's defects live between consecutive outputs.
+- In the 2-million-bit smoke test with 16 qubits, extraction did not fully erase it (pairs only 16 outputs apart).
+- Lesson: the step meant to remove the hardware's bias can also remove a simulator's fingerprint. To be fixed before any IBM data is collected (protocol v1.1, to decide with Tote).
+- Raw diagnostic outputs saved in `data/diagnostics/`.
+
+## 5 December 2026 (evening): protocol v1.1 in progress
+
+- Decision (Tote): go for v1.1.
+- Sealed v1.0 kept unchanged, renamed `PROTOCOL_v1.0.md` (+ `.ots`, `.sha256`); the seal still verifies (block 978756). v1.1 written in `PROTOCOL_v1.1.md`, not sealed yet.
+- Second problem found while testing the fix: with 1% bias, the standard batteries fail on the raw stream because of the bias alone (C4 smoke test: 21 NIST subtests flagged, Rabbit and Alphabit fail). On a biased raw stream they are blind to anything else.
+- New test: a bias-aware independence test (expected pattern counts computed with each qubit's own fraction of 1s). First version, split by starting qubit, was too diluted (RANDU p = 0.0067). Pooled version on the v1.0 raw data: RANDU caught (blocks of 4 bits: p = 1.6e-7; 8 bits: p = 2.5e-4); Mersenne Twister and os.urandom pass (all p > 0.17).
+- C4 for validation: fraction of 1s spread from 48.5% to 49.5% across qubits.
+- Full run of the 4 controls launched under v1.1.
+- Mistake: when relaunching, I deleted `data/controls/`, which held the v1.0 control output files. Their key numbers are recorded in this journal (afternoon entry) and the run log plus the raw-stream diagnostics are kept in `data/diagnostics/`. C1 and C2 are seeded and can be regenerated identically; the C3 files (os.urandom) are lost.
+
+## 5 December 2026 (night): test chain validated under v1.1
+
+- Full run, 4 controls x (raw stream + extracted stream) x 100 million bits, about 12 minutes per control. Summary in `data/controls/VALIDATION.md`.
+- All five validation conditions met. **Test chain VALIDATED.**
+  - C1 RANDU, raw stream: fails NIST OverlappingTemplate, Rabbit, Alphabit and the independence test (blocks of 5 bits: p = 1.1e-16). Extracted stream: invisible again (1 chance NIST flag), as expected.
+  - C2 Mersenne Twister: passes everything on both streams (1 chance NIST flag on each). Prediction in the protocol table ("fails linear structure tests") was wrong: at this data size, none of our tests can tell it from true randomness.
+  - C3 os.urandom: passes everything (1 chance NIST flag on each stream).
+  - C4 biased secure randomness: raw stream fails 9 NIST tests, Rabbit and Alphabit because of the bias alone (80 of 162 subtests flagged), but **passes the independence test** (all p > 0.5). Extracted stream passes.
+- Next: Tote validates v1.1, then it gets sealed in Bitcoin before any IBM data.
+- Protocol v1.1 validated by Tote. SHA-256: `fd504edb24fa3eba93cbeb95ae8b3ea9b0b3192089f1a1a4742fd5777b299366`. Submitted to OpenTimestamps at 12:13 (Bali time), proof `PROTOCOL_v1.1.md.ots`, pending Bitcoin confirmation.
+- Idea for later (Tote, "important"): look at what the machine sees *before* it decides 0 or 1. IBM can return the raw measurement signal (level 1 data: one point per shot on a plane) instead of the bit. Points falling between the two clouds, and the qubit leaking into a third state (2), are cases where the hardware does not really "answer" and software forces a 0 or a 1. To study after the main experiment, under its own protocol.
+
+## 6 December 2026
+
+- Protocol v1.1 timestamp proof upgraded: `PROTOCOL_v1.1.md.ots` is complete. The fingerprint `fd504edb…9366` is anchored in Bitcoin blocks 978843, 978844, 978871 and 978888 (one per calendar server). Earliest: block 978843, mined 5 December 2026 at 06:38 UTC, before any quantum data. The OTS client could not reach a block explorer to verify, so the four merkle roots in the proof were checked by hand against mempool.space: all four match.
+- Waiting for Tote's IBM Quantum account (`secret/` still empty).
+- IBM Quantum account created by Tote: instance on the Open plan (free), region us-east. Connection checked with `code/check_ibm.py`, no job sent. Quota: 600 seconds (10 minutes) per rolling 28 days, 0 used. Backends available: ibm_fez, ibm_kingston, ibm_marrakesh, all 156 qubits, operational, empty queue. Three machines of the same size means Q2 can run on a different backend, as section 3.1 requires.
+- Collection code written (`code/collect.py`): H on all 156 qubits, measure, circuit qubit i pinned to physical qubit i (checked), one job at a time, calibration data and SHA-256 saved per job, stops before the free quota runs out, never uses paid access. Bit ordering checked offline before any job. Transpiled circuit: 312 rz + 156 sx + 156 measure (H in native gates).
+- Calibration at 11:55 Bali time: median readout error about 1% on all three machines, but a few qubits per machine are near 50% (unusable as qubits). Protocol 3.1 says every available qubit, so they stay in; their bias is measured per qubit and C4 reproduces it.
+- **Pilot job** (not part of Q1): ibm_kingston, job `dcadpq06hquc73a7bk60`, 10,000 shots, 1.56M bits, stored in `data/pilot/`. Execution 2.61 s (261 µs per shot, set by the 250 µs reset delay), billed 5 s. Fraction of 1s: median 0.502 per qubit, range 0.398 to 0.668. Surprise: no global bias toward 0 here, unlike the literature; a few qubits are strongly biased in either direction.
+- Estimate for Q1: 100M extracted bits need about 2.6M shots, so about 11 min of execution, about 12 to 13 min billed. Free quota is 10 min per rolling 28 days: Q1 and Q2 together take about 2 to 3 months on the free tier.
+- Decision (Tote, before any Q1 data): Q1 on ibm_kingston. Part 1 now: as many jobs of 100,000 shots as the free quota allows, keeping a 60 s safety margin (`collect.py --jobs 20 --max-seconds-per-job 60`). Part 2 later, on the same backend, until the target of section 4 (100M extracted bits, about 2.6M shots) is reached. Q1 is analyzed only once complete. The stopping point is the protocol's target, not anything seen in the data.
+- Tote emailed the creator of the French YouTube video that inspired the project, to tell them about the experiment and the planned video (6 Dec 2026).
+- **Q1 part 1 done** on ibm_kingston: 20 jobs of 100,000 shots (2.0M shots), 28 s billed per job, 565 s used, 35 s of free quota left. 312M raw bits (raw stream target of 100M reached three times over), 77.8M von Neumann bits (target 100M). All SHA-256 fingerprints re-checked: no mismatch. Fraction of 1s per job: 0.501 to 0.502. Not analyzed: Q1 is analyzed only once complete. Part 2 needs about 570,000 more shots (6 jobs, about 3 min billed). Log: `data/Q1_part1.log`.
+- Q1 part 2: second IBM account from Tote (Open plan, 600 s, key in `secret/ibm-api-key-2.txt`). `collect.py` gets an `--account` option, recorded in every job.json. Same backend (ibm_kingston), same circuit. Running 6 jobs of 100,000 shots, the amount computed before part 2 to reach 100M extracted bits.
+- **Q1 complete**: 26 jobs on ibm_kingston (20 from account 1, 6 from account 2), 2.6M shots, 405.6M raw bits, 101.2M von Neumann bits. All SHA-256 re-checked, no mismatch. Account 2 has 432 s left, kept for Q2. Seen while collecting (not an analysis): the fraction of 1s per job went from about 0.5015 in part 1 to about 0.5030 in part 2, 45 minutes later; IBM recalibrates its machines regularly, so the correlation map's drift test may flag it (a known hardware effect, protocol section 8, item 4).
+- Analysis code: `code/analyze_q.py` reads the saved jobs in order and sends them through `run_controls.run`, the exact pipeline validated on the controls (only change: `run` accepts a source object and stops when a real dataset runs out of jobs). It also builds C4 with Q1's measured fraction of 1s per qubit. Analysis of Q1 started.
+
+### Q1 primary analysis (protocol v1.1, unchanged pipeline)
+
+Log: `data/analysis_Q1.log`; results: `data/analysis/Q1/`.
+
+| Test | Q1 raw | C4 (Q1 bias) raw | Q1 extracted | C4 extracted (C3 in validation: pass) |
+|---|---|---|---|---|
+| Compression | pass | pass | pass | pass |
+| NIST | 24/188 flagged (Frequency, CumulativeSums, Runs, NonOverlappingTemplate, OverlappingTemplate, ApproximateEntropy) | 15/188, same 6 tests | **0/188** | 0/188 |
+| TestU01 Rabbit | 20 failures | 15 failures | **4 failures** (Fourier3, AutoCor, Run of bits ×2) | 0 |
+| TestU01 Alphabit | 12 failures | 12 failures | **2 failures** (MultinomialBitsOver L=2 and L=4) | 0 |
+| Independence (raw) | **fail** (L=2 p=1e-26, L=6 p=3e-86) | pass | | |
+| Correlation map | **fail**: 10 qubit pairs, 2 lag-1, 21 drift | pass | | |
+
+Rules 1 to 3: raw NIST, Rabbit and Alphabit also fail on C4, so they can never count (rule 3). Candidates left: raw independence, extracted Rabbit and Alphabit, correlation map. Rule 4 (trace to hardware) checked next.
+
+Diagnostic `code/diagnostics/q1_trace.py`: strongest pair 112-113, r = -0.103, physical neighbours on the chip, readout errors 7.6% and 15%. Of the 10 significant pairs, 4 are direct neighbours and the others involve qubits marked faulty by IBM's calibration (121: 19.8% readout error, 146: 49.6%) or sit around them (145-147 around 146, 125-127 around 126). Lag-1 (shot to shot memory): qubits 113 and 126. Fraction of 1s part 1 vs part 2: 0.5024 vs 0.5031 (drift). Pattern consistent with crosstalk and readout errors (section 8, items 2 to 4). Diagnostic `q1_exclude.py` started: rerun of the failed tests without these 18 qubits.
+- **Diagnostic result** (`data/diagnostics/Q1_without_flagged_qubits/`): without the 18 qubits found by `q1_trace.py` (138 qubits kept; raw 100M bits, extracted 89.6M bits), every failure disappears. Raw independence: pass (p from 0.44 to 0.9999 for L = 2 to 8). Extracted Rabbit: 0 failures. Extracted Alphabit: 0 failures.
+- **Q1 verdict under protocol v1.1:** every candidate fails rule 4: it traces to specific qubits that are neighbours on the chip or faulty by IBM's own calibration (crosstalk and readout errors, section 8). **No anomaly on Q1.** Limit, stated openly: the 18 qubits were chosen from Q1 itself, after the fact. Q2 on a different machine checks this with fresh data.
+- Third IBM account from Tote (Open plan, 600 s, `secret/ibm-api-key-3.txt`). Quota for Q2: 432 s (account 2) + 600 s (account 3), enough for 26 jobs.
+- Q2 plan, fixed before collection: backend **ibm_fez** (better calibration than ibm_marrakesh today: median readout error 1.0% vs 1.7%, 6 vs 15 qubits above 10%). Same circuit and layout as Q1: 26 jobs of 100,000 shots, account 2 until its 60 s margin, then account 3. Section 3.1 requires a different day from Q1 (6 Dec 2026), so Q2 is collected on 7 Dec 2026 or later.
+- Fourth IBM key from Tote (`secret/ibm-api-key-4.txt`): the key is accepted but no instance is found yet (instance not created, or not Open plan in us-east).
+- Account 4 now has an instance (Open plan, 600 s). Spare quota, total available: 432 s (account 2) + 600 s (account 3) + 600 s (account 4).
+
+## 7 December 2026
+
+- **Q2 collected** on ibm_fez (a different machine and a different day from Q1, section 3.1). 26 jobs of 100,000 shots: 14 from account 2 (stopped by the 60 s safety margin, 40 s left), 12 from account 3 (264 s left). 2.6M shots, 405.6M raw bits. All 78 SHA-256 fingerprints re-checked: no mismatch. Logs: `data/Q2_part1.log`, `data/Q2_part2.log`.
+- Seen while collecting (not an analysis): fraction of 1s per job drifted down steadily from 0.5046 to 0.5027 over the run, the same kind of slow drift seen on Q1.
+- **Written before any Q2 analysis.** ibm_fez calibration (identical at the first and last job): median readout error 1.16%; qubits above 10%: 72 (46.2%), 83 (11.7%), 113 (11.1%), 148 (18.7%). Prediction from Q1: if Q2 shows candidates, they trace to these qubits, to their chip neighbours, or to other neighbour pairs (crosstalk), not to qubits spread at random. The Q1 diagnostic (`q1_trace.py`, then rerun without the flagged qubits) is applied to Q2 unchanged.
+- Q2 primary analysis started (`analyze_q.py --dataset Q2`, pipeline unchanged).
+- First analysis run stopped at NIST: Docker Desktop was not running. Started it, reran the full analysis from the start (log `data/analysis_Q2.log`, results `data/analysis/Q2/`).
+
+### Q2 primary analysis (protocol v1.1, unchanged pipeline)
+
+| Test | Q2 raw | C4 (Q2 bias) raw | Q2 extracted | C4 extracted |
+|---|---|---|---|---|
+| Compression | pass | pass | pass | pass |
+| NIST | 39/162 flagged (Frequency, CumulativeSums, Runs, NonOverlappingTemplate, OverlappingTemplate, ApproximateEntropy) | 24/188 | **1/188** (one NonOverlappingTemplate, chance level, same as every control) | 1/188 |
+| TestU01 Rabbit | 21 failures | 18 failures | **0** | 0 |
+| TestU01 Alphabit | 13 failures | 12 failures | **0** | 0 |
+| Independence (raw) | **pass** | pass | | |
+| Correlation map | **fail**: 2 qubit pairs, 0 lag-1, 17 drift | pass | | |
+
+Fraction of 1s per qubit: 0.358 to 0.579, median 0.504.
+
+Raw NIST, Rabbit and Alphabit also fail on C4 (rule 3, never count). Extracted stream: clean, better than Q1. Raw independence: passes (it failed on Q1 because of the 18 flagged qubits). Only candidate: the correlation map.
+
+Diagnostics (`code/diagnostics/q_trace.py`, same method as `q1_trace.py`; `q_pair_within_jobs.py`; output `data/diagnostics/Q2_trace.txt`):
+- Pair 32-33 (r = -0.0051): neighbours on the chip. Crosstalk, as predicted.
+- Pair 44-77 (r = +0.0044): **not** neighbours (6 couplers apart), readout errors 4.0% and 7.4%, not flagged by calibration. **The prediction written above missed this pair.** It survives once each job's own mean is removed (so it is not shared drift), and it is stable across the run (r = +0.0039 in jobs 0-12, +0.0049 in jobs 13-25). On ibm_kingston (Q1), same chip layout, the same pair shows nothing (r = +0.0004, p = 0.5). Likely cause: something specific to this physical chip (shared readout line or frequency collision); IBM's public calibration data cannot tell which.
+- Q1's pairs (112-113, 121-122, 145-146, 146-147) show nothing on ibm_fez (all p > 0.2). Correlations follow the machine, not the layout or the randomness.
+- Drift: 17 qubits significant; 131 of 156 qubits went down over the run (overall 0.5045 to 0.5027 between the first and last 5 jobs). A global slow drift of the machine; the faulty qubits 72, 83 and 148 are among the drifting ones, 113 is not. Calibration drift (section 8, item 4).
+- No lag-1 effect on Q2 (Q1 had 2 qubits).
+
+**Q2 verdict under protocol v1.1:** every Q2 failure traces to a known hardware effect or to one specific pair of qubits on one specific chip (rule 4). Nothing seen on Q1 is reproduced on Q2, and nothing seen on Q2 exists on Q1 (rule 5). **No anomaly. H0 is kept:** within the limits of this experiment, the randomness of IBM's qubits is indistinguishable from true randomness.
+Stated openly: the prediction written before the analysis named the faulty qubits correctly for the drift and the neighbour pair, but not the 44-77 pair, which was explained only after the fact by comparing with the other chip.
