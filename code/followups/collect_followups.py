@@ -35,6 +35,7 @@ OTS_CLI = Path.home() / "AppData/Local/npm-cache/_npx/cc504a31cbc3f36d/node_modu
 MARGIN = 60
 SHOTS_F2 = 100_000
 SHOTS_F3 = {"Z": 20_000, "X": 20_000, "H": 100_000}
+BLOCK_F3 = 20_000
 
 
 def require_seal():
@@ -127,18 +128,24 @@ def beforebit(dry=False):
         sampler = SamplerV2(mode=bf)
         sampler.options.execution.meas_type = "kerneled"
         sub = now()
-        job = sampler.run([(isas[c], None, SHOTS_F3[c]) for c in ("Z", "X", "H")])
+        # IBM requires the same shot count for every circuit of a job: H runs as 5 blocks of 20,000
+        # right after Z and X, which gives exactly Z 20,000, X 20,000, H 100,000 in one job.
+        order = ["Z", "X"] + ["H"] * (SHOTS_F3["H"] // BLOCK_F3)
+        job = sampler.run([(isas[c], None, BLOCK_F3) for c in order])
         print(f"[F3 job {k}] sent {job.job_id()}", flush=True)
         res = job.result()
         out = root / f"{k:04d}_{job.job_id()}"
         out.mkdir()
-        for i, c in enumerate(("Z", "X", "H")):
-            v = np.asarray(res[i].data.meas)
+        parts = {"Z": [], "X": [], "H": []}
+        for i, c in enumerate(order):
+            parts[c].append(np.asarray(res[i].data.meas))
+        for c in ("Z", "X", "H"):
+            v = np.concatenate(parts[c])
             assert v.shape == (SHOTS_F3[c], bf.num_qubits), v.shape
             np.save(out / f"{c}.npy", v.astype(np.complex64))
         (out / "calibration.json").write_text(json.dumps(cal, default=str))
         meta = {"protocol": "followups v1.0", "followup": 3, "backend": "ibm_fez", "account": 4, "job_id": job.job_id(),
-                "submitted_utc": sub, "finished_utc": now(), "shots": SHOTS_F3, "meas_type": "kerneled",
+                "submitted_utc": sub, "finished_utc": now(), "shots": SHOTS_F3, "pub_order": order, "meas_type": "kerneled",
                 "metrics": metrics(job), "circuits_qasm3": {c: qasm3.dumps(isas[c]) for c in isas},
                 "sha256": {f: sha(out / f) for f in ("Z.npy", "X.npy", "H.npy", "calibration.json")}}
         (out / "job.json").write_text(json.dumps(meta, indent=1, default=str))
