@@ -36,6 +36,32 @@ JOBS, SHOTS, QUBITS = 26, 100_000, 156
 STREAM_BITS = 100_000_000
 
 
+PLANTED_PAIRS = [(10, 11), (50, 90), (120, 121)]  # with probability EPS, the second qubit copies the first
+PLANTED_LAG1 = 70                                 # with probability EPS_LAG, qubit 70 repeats its previous shot
+EPS, EPS_LAG = 0.005, 0.003
+
+
+class Planted:
+    """C5: biased secure randomness (bias of Q1) with known, hardware-like structure planted in it:
+    three correlated pairs (r about 0.005, the strength of ibm_fez's 32-33 pair; one pair far apart
+    on the chip like 44-77) and one qubit with shot-to-shot memory. Positive control of challenge B."""
+
+    def __init__(self):
+        self.base = BiasedOsRandom(_bias("Q1"))
+        self.rng = np.random.default_rng(int.from_bytes(__import__("os").urandom(8), "little"))
+
+    def job(self, shots, qubits):
+        x = self.base.job(shots, qubits)
+        for i, j in PLANTED_PAIRS:
+            m = self.rng.random(shots) < EPS
+            x[m, j] = x[m, i]
+        m = np.flatnonzero(self.rng.random(shots) < EPS_LAG)
+        m = m[m > 0]
+        for t in m:  # sequential so that a repeat can follow a repeat
+            x[t, PLANTED_LAG1] = x[t - 1, PLANTED_LAG1]
+        return x
+
+
 def _bias(ds):
     return np.array(json.loads((ROOT / "data" / "analysis" / ds / "ones_fraction_per_qubit.json").read_text()))
 
@@ -45,6 +71,7 @@ GENERATORS = {
     "C2a": lambda: MersenneTwister(20261204), "C2b": lambda: MersenneTwister(20261207),
     "C3a": OsRandom, "C3b": OsRandom,
     "C4_Q1": lambda: BiasedOsRandom(_bias("Q1")), "C4_Q2": lambda: BiasedOsRandom(_bias("Q2")),
+    "C5a": Planted, "C5b": Planted,
 }
 
 

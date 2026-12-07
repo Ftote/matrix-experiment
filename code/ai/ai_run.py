@@ -41,10 +41,10 @@ import ai_data
 
 ALPHA = 0.01 / 30  # Bonferroni, protocol section 7
 SEED = 2026
-LR = 1e-3
+LR_A, LR_B = 0.1, 0.1             # plain SGD (Adam's fixed step size drowns a tiny signal in noise)
+PASSES = 10                       # fixed number of passes over the training data, no early stopping
 CHUNKS, CHUNK = 64, 4096          # one step = 64 chunks x 4,096 predictions (A)
 BATCH_B = 8192                    # shots per step (B)
-CHECK_EVERY, PATIENCE = 25, 4     # early stopping on validation log-loss
 OUT = ai_data.ROOT / "data" / "ai" / "results"
 torch.manual_seed(SEED)
 np.random.seed(SEED)
@@ -57,12 +57,14 @@ def z_to_p(z):
 # ------------------------------------------------------------------ challenge A
 
 class MLP(nn.Module):
-    rf = 128
+    """Window of `rf` previous bits, two hidden layers of 64 (written as convolutions)."""
 
-    def __init__(self):
+    def __init__(self, rf):
         super().__init__()
-        self.net = nn.Sequential(nn.Conv1d(1, 256, 128), nn.ReLU(), nn.Conv1d(256, 256, 1), nn.ReLU(),
-                                 nn.Conv1d(256, 1, 1))
+        self.rf = rf
+        self.net = nn.Sequential(nn.Conv1d(1, 64, rf), nn.ReLU(), nn.Conv1d(64, 64, 1), nn.ReLU(),
+                                 nn.Conv1d(64, 1, 1))
+        nn.init.zeros_(self.net[-1].weight); nn.init.zeros_(self.net[-1].bias)  # starts at exactly 50%
 
     def forward(self, x):
         return self.net(x)
@@ -75,13 +77,17 @@ class CNN(nn.Module):
         super().__init__()
         layers, ch = [], 1
         for d in (1, 4, 16, 64, 256):
-            layers += [nn.Conv1d(ch, 64, 4, dilation=d), nn.ReLU()]
-            ch = 64
-        self.net = nn.Sequential(*layers, nn.Conv1d(64, 1, 1))
+            layers += [nn.Conv1d(ch, 32, 4, dilation=d), nn.ReLU()]
+            ch = 32
+        self.net = nn.Sequential(*layers, nn.Conv1d(32, 1, 1))
+        nn.init.zeros_(self.net[-1].weight); nn.init.zeros_(self.net[-1].bias)
         assert 1 + 3 * (1 + 4 + 16 + 64 + 256) == self.rf
 
     def forward(self, x):
         return self.net(x)
+
+
+MODELS_A = {"mlp16": lambda: MLP(16), "mlp128": lambda: MLP(128), "cnn": CNN}
 
 
 def chunk_batch(s, starts, rf, length):
@@ -111,35 +117,24 @@ def eval_stream(model, s, lo, hi):
 
 
 def run_a(a):
-    model = {"mlp": MLP, "cnn": CNN}[a.model]()
+    model = MODELS_A[a.model]()
     s = ai_data.stream(a.train, a.kind)
     N = len(s)
     tr, va = N * 20 // 26, N * 22 // 26
-    opt = torch.optim.Adam(model.parameters(), lr=LR)
+    opt = torch.optim.SGD(model.parameters(), lr=LR_A)
     rf = model.rf
     rng = np.random.default_rng(SEED)
     steps_per_pass = tr // (CHUNKS * CHUNK)
-    val_hi = tr + 4_000_000  # fixed validation subset for early stopping
-    best, best_state, bad, step, t0 = float("inf"), None, 0, 0, time.time()
-    log = []
-    while step < steps_per_pass:  # at most one pass (protocol section 6)
-        starts = rng.integers(0, tr - rf - CHUNK, CHUNKS)
-        x, y = chunk_batch(s, starts, rf, CHUNK)
-        loss = F.binary_cross_entropy_with_logits(model(x)[:, 0, :], y)
-        opt.zero_grad(); loss.backward(); opt.step(); step += 1
-        if step % CHECK_EVERY == 0:
-            _, _, vl = eval_stream(model, s, tr, val_hi)
-            log.append((step, round(time.time() - t0), vl))
-            print(f"  step {step}/{steps_per_pass}  train {loss.item() / math.log(2):.6f}  val {vl:.6f} bits", flush=True)
-            if vl < best - 1e-6:
-                best, bad = vl, 0
-                best_state = {k: v.clone() for k, v in model.state_dict().items()}
-            else:
-                bad += 1
-                if bad >= PATIENCE:
-                    break
-    if best_state:
-        model.load_state_dict(best_state)
+    t0, log, step = time.time(), [], 0
+    for ps in range(PASSES):
+        for _ in range(steps_per_pass):
+            starts = rng.integers(0, tr - rf - CHUNK, CHUNKS)
+            x, y = chunk_batch(s, starts, rf, CHUNK)
+            loss = F.binary_cross_entropy_with_logits(model(x)[:, 0, :], y)
+            opt.zero_grad(); loss.backward(); opt.step(); step += 1
+        r, n, vl = eval_stream(model, s, tr, va)
+        log.append((ps + 1, round(time.time() - t0), vl, r / n))
+        print(f"  pass {ps + 1}/{PASSES}  validation accuracy {r / n:.6f}  log-loss {vl:.7f}  ({time.time() - t0:.0f}s)", flush=True)
     res = {"challenge": "A", "model": a.model, "kind": a.kind, "train": a.train, "steps": step,
            "train_seconds": round(time.time() - t0), "val_log": log, "tests": {}}
     tests = [(f"{a.train} held-out", s, va, N)]
@@ -170,6 +165,7 @@ class ModelB(nn.Module):
         self.register_buffer("mask", 1 - torch.eye(Q))
         self.past = nn.Sequential(nn.Linear(LAGS * Q, 256), nn.ReLU(), nn.Linear(256, 256), nn.ReLU(),
                                   nn.Linear(256, Q))
+        nn.init.zeros_(self.past[-1].weight); nn.init.zeros_(self.past[-1].bias)
 
     def forward(self, cur, past):
         return self.b + cur @ (self.W * self.mask).T + self.past(past)
@@ -228,35 +224,24 @@ def eval_b(model, job_list):
 def run_b(a):
     model = ModelB()
     J = ai_data.jobs(a.train)
-    opt = torch.optim.Adam(model.parameters(), lr=LR)
-    rng = np.random.default_rng(SEED)
     train_jobs, val_jobs, test_jobs = J[:20], J[20:22], J[22:]
-    val = [j[:20_000] for j in val_jobs]
+    with torch.no_grad():  # start from the bias alone
+        p = torch.from_numpy(np.mean([np.asarray(j).mean(0) for j in train_jobs], axis=0)).float().clamp(1e-4, 1 - 1e-4)
+        model.b.copy_(torch.log(p / (1 - p)))
+    opt = torch.optim.SGD(model.parameters(), lr=LR_B)
+    rng = np.random.default_rng(SEED)
     steps_per_pass = 20 * (ai_data.SHOTS - LAGS) // BATCH_B
-    best, best_state, bad, step, t0, log = float("inf"), None, 0, 0, time.time(), []
-    while step < steps_per_pass:
-        job = train_jobs[rng.integers(20)]
-        idx = np.sort(rng.integers(LAGS, job.shape[0], BATCH_B))
-        y, cur, past = shots_b(job, idx)
-        loss = F.binary_cross_entropy_with_logits(model(cur, past), y)
-        opt.zero_grad(); loss.backward(); opt.step(); step += 1
-        if step % CHECK_EVERY == 0:
-            with torch.no_grad():
-                vl = 0.0
-                for vj in val:
-                    yv, cv, pv = shots_b(vj, np.arange(LAGS, vj.shape[0]))
-                    vl += float(bce_bits(model(cv, pv), yv).sum(1).mean())
-                vl /= len(val)
-            log.append((step, round(time.time() - t0), vl))
-            print(f"  step {step}/{steps_per_pass}  val {vl:.6f} bits/shot", flush=True)
-            if vl < best - 1e-6:
-                best, bad, best_state = vl, 0, {k: v.clone() for k, v in model.state_dict().items()}
-            else:
-                bad += 1
-                if bad >= PATIENCE:
-                    break
-    if best_state:
-        model.load_state_dict(best_state)
+    t0, log, step = time.time(), [], 0
+    for ps in range(PASSES):
+        for _ in range(steps_per_pass):
+            job = train_jobs[rng.integers(20)]
+            idx = np.sort(rng.integers(LAGS, job.shape[0], BATCH_B))
+            y, cur, past = shots_b(job, idx)
+            loss = F.binary_cross_entropy_with_logits(model(cur, past), y) * Q  # sum over qubits, mean over shots
+            opt.zero_grad(); loss.backward(); opt.step(); step += 1
+        r = eval_b(model, val_jobs)
+        log.append((ps + 1, round(time.time() - t0), r["gain_bits_per_shot"]))
+        print(f"  pass {ps + 1}/{PASSES}  validation gain {r['gain_bits_per_shot']:+.6f} bits/shot  z={r['z']:+.1f}  ({time.time() - t0:.0f}s)", flush=True)
     W = (model.W * model.mask).detach()
     Ws = (W + W.T) / 2
     iu = torch.triu_indices(Q, Q, 1)
@@ -281,7 +266,7 @@ def run_b(a):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("challenge", choices=["A", "B"])
-    ap.add_argument("--model", choices=["mlp", "cnn"], default="mlp")
+    ap.add_argument("--model", choices=list(MODELS_A), default="mlp16")
     ap.add_argument("--kind", choices=["raw", "extracted"], default="extracted")
     ap.add_argument("--train", required=True)
     ap.add_argument("--cross")

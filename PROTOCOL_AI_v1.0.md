@@ -1,116 +1,94 @@
-# Can a neural network predict quantum randomness?
+# Can a machine learn to predict quantum randomness?
 
-**Experiment protocol, AI follow-up, version 1.0 (DRAFT, not validated, not sealed)**
+**Experiment protocol, AI follow-up, version 1.0**
 Author: Tote
 Date: 7 December 2026
 
-Status: draft. It becomes binding once validated by the author and timestamped in Bitcoin (as for the main protocol, section 10 of v1.1). Any change after that creates a new version.
+Status: written after the method was tested on controls only (section 9). Becomes binding once validated by the author and timestamped in Bitcoin. Any change after that creates a new version. The quantum datasets Q1 and Q2 have not been read by any code of this follow-up: `code/ai/ai_data.py` refuses them until `PROTOCOL_AI_v1.0.md.ots` exists.
 
 ---
 
 ## 1. Background
 
-The main experiment (protocol v1.1, sealed in Bitcoin block 978843) found no anomaly in 2 × 2.6 million shots from IBM quantum hardware (Q1 on ibm_kingston, Q2 on ibm_fez): every failure traced to the hardware (crosstalk, faulty qubits, calibration drift) and nothing replicated across machines.
+The main experiment (protocol v1.1, sealed in Bitcoin block 978843) found no anomaly in 2 × 2.6 million shots from IBM quantum hardware (Q1 on ibm_kingston, Q2 on ibm_fez): every failure traced to the hardware and nothing replicated across machines.
 
-Its tests (NIST SP 800-22, TestU01, compression, correlations, independence) each look for one known kind of flaw. A neural network trained to predict the next bit is not limited to a list of flaws chosen in advance: it looks for any structure it can learn. This follow-up asks whether such a model finds what the fixed tests missed.
+Its tests each look for one known kind of flaw. This follow-up asks a different question: if a machine reads a large amount of quantum bits and remembers every pattern it sees, can it then guess bits it has never seen better than a coin toss?
 
-**Data already exists and was already analyzed.** Q1 and Q2 were collected under protocol v1.1 and their results are public in the journal. No neural network has been trained or run on them before this protocol is sealed. Using data already examined by other tests is stated here openly; the controls (section 4) and the cross-machine design (section 5) are what protect this follow-up from fitting what we already know.
+**Data already exists and was already analyzed.** Q1 and Q2 were collected under protocol v1.1 and their results are in the journal. No predictor has been run on them. The controls (section 4) and the cross-machine design (section 5) protect this follow-up from finding only what is already known.
 
 ## 2. Question and hypotheses
 
-**Question.** Can a neural network, trained on quantum bits, predict unseen quantum bits better than chance, in a way the hardware cannot explain?
+**Question.** Can a predictor that learns patterns from one quantum dataset predict the bits of another, unseen, quantum dataset better than chance?
 
-**H0.** No model in this protocol predicts quantum bits better than a baseline that knows only each qubit's bias.
+**H0.** No predictor in this protocol guesses unseen quantum bits better than 50%.
 
-**H1.** A model predicts quantum bits better than that baseline, on data from a different machine than the one it was trained on, and the gain cannot be traced to a known hardware effect.
+**H1.** A predictor trained on one machine guesses the other machine's bits better than 50%, in both directions.
 
-**What this experiment cannot do.** As in v1.1: failing to predict does not show the world is not simulated. A small model on a home computer can miss structure a bigger one would find. The power of each test is stated in section 6.
+**What this experiment cannot do.** As in v1.1: failing to predict does not show the world is not simulated. This predictor sees patterns up to 24 bits long; structure that is longer, or that only shows in the raw stream (see section 4), is outside its reach. The power is stated in section 6.
 
 ## 3. Data
 
-All data comes from the main experiment, unchanged (bit order: protocol v1.1, section 5.4).
+All data comes from the main experiment, unchanged. Streams follow protocol v1.1, section 5.4 (first 100 million bits).
 
 | Name | Content |
 |---|---|
-| Q1 | ibm_kingston, 26 jobs, 2.6M shots × 156 qubits. Raw matrix and extracted stream (100M bits). |
-| Q2 | ibm_fez, 26 jobs, 2.6M shots × 156 qubits. Raw matrix and extracted stream (100M bits). |
-| C1 | RANDU, same shape. Positive control: it must be cracked. |
-| C2 | Mersenne Twister (seed fixed in v1.1). |
-| C3 | os.urandom. Negative control: it must not be cracked. |
-| C4 | os.urandom with a bias per qubit, built with the measured bias of the dataset it is compared with (as in v1.1). Negative control for challenge B. |
+| Q1 | ibm_kingston, extracted stream (von Neumann), 100M bits |
+| Q2 | ibm_fez, extracted stream (von Neumann), 100M bits |
+| C1a, C1b | RANDU, seeds 1 and 3. Positive control. |
+| C2a, C2b | Mersenne Twister, seeds 20261204 and 20261207 |
+| C3a, C3b | os.urandom, two independent draws. Negative control. |
 
-Each control exists in two independent instances, so that "train on one, test on the other" (section 5) applies to controls too: C1a and C1b (RANDU seeds 1 and 3), C2a and C2b (Mersenne Twister seeds 20261204 and 20261207), C3a and C3b (two independent os.urandom draws), C4_Q1 and C4_Q2 (bias of Q1 and of Q2; only the per-qubit bias summary of v1.1 is read). Generated by `code/ai/ai_data.py` with the generators of v1.1, 26 jobs of 100,000 shots × 156 qubits each.
+Controls are generated by `code/ai/ai_data.py` with the generators of v1.1, in the same shape as Q1 and Q2 (26 jobs of 100,000 shots × 156 qubits).
 
-## 4. Two challenges
+**Only the extracted streams of Q1 and Q2 are tested.** Their bias is removed, so chance is exactly 50%. The raw streams carry each qubit's own bias in a fixed order, so 50% would be the wrong baseline there; the raw data is already covered by the bias-aware tests of v1.1.
 
-### Challenge A: guess the next bit of a stream
+## 4. The predictor
 
-- Input: the previous 128 bits of the stream. Output: probability that the next bit is 1.
-- Streams: extracted streams of Q1, Q2, C2, C3; raw streams of C1, C2, C3.
-  - The extracted stream has no bias, so chance is exactly 50%.
-  - RANDU's fingerprint survives only in its raw stream (v1.1 changelog), so the positive control uses C1 raw.
-  - Q raw streams are not used in challenge A: their bias and qubit order make 50% the wrong baseline. They are covered by challenge B.
-- Score: accuracy (share of bits guessed right) on the test part (section 5).
+A pattern-memory predictor (an n-gram model, the ancestor of today's language models), code `code/ai/patterns.py`:
 
-### Challenge B: guess each qubit from everything around it
-
-- Data: raw matrices (shots × 156 qubits).
-- For qubit j at shot t, input: every other qubit at shot t, and all 156 qubits at shots t-1 to t-4 (within the same job). Output: probability that qubit j reads 1.
-- Baseline: each qubit's fraction of 1s, measured on the training part. This is what the hardware's bias alone allows.
-- Score: average log-loss (in bits) of the model minus that of the baseline, on the test part. A negative difference means the model knows something beyond the bias. The gain is also reported per qubit and per pair of qubits (which input weights carry it).
-- **Expected result, written before running:** on Q1 and on Q2, the model beats the baseline, and the gain sits on the qubits already traced in v1.1 (Q1: 112-113 and the 18 flagged qubits; Q2: 32-33 and 44-77). This is the proof that the model can find structure that exists. A gain only on those qubits is hardware (v1.1 rule 4), not an anomaly.
+- For a context length L, it reads the training part of a stream and counts, for each of the 2^L possible sequences of L bits, how often the next bit was 0 and how often it was 1.
+- To predict a bit, it looks at the L previous bits and answers the bit that followed that sequence most often in training (0 on a tie or an unseen sequence).
+- Eight predictors, one per context length: **L = 3, 4, 6, 8, 12, 16, 20, 24.**
+- No setting is tuned. There is nothing else to tune.
 
 ## 5. Training and testing
 
-- **Train on one machine, test on the other.** Each model is trained on the first 20 jobs of a dataset (validation for early stopping: jobs 20 and 21), then tested on:
-  1. jobs 22 to 25 of the same dataset (same machine, never seen),
-  2. all 26 jobs of the other dataset (other machine, never seen).
-  Done both ways: trained on Q1, tested on Q2; trained on Q2, tested on Q1.
-- Controls are trained and tested the same way, with the same code, in one direction (instance a trained, tested on a's held-out part and on b). To keep the run time reasonable on a home computer, the cross test of a control in challenge A uses the first 20M bits of the other instance; real data uses all 100M.
-- For challenge A on streams, "jobs 0 to 19" means the first 20/26 of the stream, and so on.
-- Challenge B on the other machine: crosstalk is specific to each chip (v1.1, Q2 diagnostics), so a model trained on Q1 is not expected to gain on Q2. The cross-machine score is the one that decides (section 7).
+- Training part: the first 20/26 of a stream. Test part of the same stream: the last 4/26 (about 15.4M predictions). The part in between is unused.
+- Trained on Q1: tested on Q1's test part (same machine) and on all of Q2 (other machine, about 100M predictions). Trained on Q2: tested on Q2's test part and on all of Q1.
+- Controls: trained on instance a, tested on a's test part and on all of instance b.
 
-## 6. Models and settings, fixed now
+## 6. Decision rules
 
-- Challenge A, model `mlp`: a fully connected network, 128 inputs, two hidden layers of 256 units (ReLU), one output (written as convolutions so a whole chunk is predicted at once; same function). Model `cnn`: causal dilated convolutions, 5 layers of 64 channels, kernel 4, dilations 1, 4, 16, 64, 256, which see exactly the 1,024 previous bits.
-- Challenge B: per-qubit logit = bias + a linear term over the other qubits at shot t (no qubit sees itself) + a network (two hidden layers of 256 units) over shots t-1 to t-4.
-- Challenge B on any test set: the baseline uses each qubit's fraction of 1s on that test set itself, and the model gets a per-qubit offset refitted on that test set. Both know the bias exactly, including on another machine whose bias differs, so only structure beyond the bias can show a gain.
-- Training: Adam, learning rate 0.001, fixed random seed 2026, PyTorch on CPU. Challenge A: one step = 64 random chunks of 4,096 predictions; challenge B: one step = 8,192 random shots. At most one pass over the training data. Every 25 steps the log-loss is measured on a fixed validation set (A: the first 4M bits of the validation part; B: the first 20,000 shots of jobs 20 and 21); training stops after 4 checks without improvement and the best checkpoint is kept.
-- **No setting is tuned after seeing a test score.** If a model does not train at all on a control (for example it cannot crack C1), it may be fixed and the change written in the journal, but only on controls, before any Q test score is computed.
+Score: accuracy. Significance: one-sided binomial z test against 50%, at level 0.01/32 = 3.1e-4 (Bonferroni over the 32 tests on quantum data: 8 lengths × 4 tests).
 
-**Power.** Challenge A tests on about 15M (same machine) and 100M (other machine) predictions. With a significance level of 0.01 divided by the number of tests, an advantage of about 0.04% (same machine) or 0.02% (other machine), assuming about 30 tests in total above 50% is detectable.
+Power: an advantage of about 0.04% above 50% on a same-machine test, about 0.017% on an other-machine test.
 
-## 7. Decision rules
+The method must pass its controls before any Q result counts (section 9: it did).
 
-Significance: one-sided test against chance (challenge A: binomial test on accuracy; challenge B: z test on the per-shot log-loss gain), level 0.01/30 = 3.3e-4 (Bonferroni, about 30 tests in this protocol).
+A result counts as an **anomaly** only if, for the same context length L:
+1. trained on Q1, it predicts Q2 significantly better than 50%;
+2. trained on Q2, it predicts Q1 significantly better than 50%.
 
-Before any Q result counts, the method must pass its controls:
-- C1 raw, challenge A, and C1, challenge B: cracked (significant, on held-out and on the other instance). If not, the method is too weak and the result is reported as inconclusive.
-- C3, challenge A: not cracked. C4, challenge B: no gain over the baseline. If either fails, the code has a bug (leakage or similar) and nothing is interpreted until it is found.
-- C2 (Mersenne Twister), prediction written now: not cracked by these models. Reported either way.
+A significant result on a same-machine test only is reported as a **machine-specific pattern** and checked against hardware explanations (v1.1 section 8). A result below 50% never counts (one-sided test). If neither holds, H0 is kept: within the reach of this predictor, quantum bits are as unpredictable as true randomness.
 
-A result on Q counts as an **anomaly** only if all hold:
-1. the model trained on one machine predicts the other machine's bits significantly better than chance (A) or than the bias baseline (B);
-2. the same holds in the other direction (trained on the other machine);
-3. the matching negative control (C3 or C4) shows no such gain;
-4. the gain cannot be traced to specific qubits that are neighbours on the chip, faulty by IBM's calibration, or drifting (v1.1 rule 4).
+## 7. Explanations to rule out first
 
-If 1 to 3 hold but not 4, it is reported as a **hardware effect learned by the model**. If none holds, H0 is kept: within the limits of these models, quantum bits are as unpredictable as true randomness.
+1. leakage between training and test parts (checked with C3);
+2. hardware effects specific to one machine (the cross-machine rule);
+3. chance across many tests (Bonferroni).
 
-## 8. Explanations to rule out first
+## 8. Transparency
 
-1. data leakage between training and test parts (checked with C3 and C4);
-2. bias learned instead of structure (checked by the baseline in B and by using extracted streams in A);
-3. crosstalk, faulty qubits, calibration drift (v1.1 section 8);
-4. chance across many tests (Bonferroni).
+Code, every score, the control logs and this protocol go into the repository of the main experiment. Results are published whatever they show.
 
-## 9. Transparency
+## 9. How this method was chosen (controls only)
 
-Code, trained model weights, every score and this protocol go into the same repository as the main experiment. Results are published whatever they show.
+The first plan (a neural network, two challenges) failed its own controls on 7 December 2026, and was replaced before any quantum data was read. Full account in the journal; results in `data/ai/results_v0/`, `data/ai/controls_essential_v2.log` and `data/ai/tuning.log`.
 
-## 10. Order of work
-
-1. Author validates this draft.
-2. Code written and run on the controls only (C1 to C4). No Q bit is read by the code at this step.
-3. If the controls behave (section 7), protocol sealed in Bitcoin with the control results in its changelog. If a control forces a change, the change goes into this draft first.
-4. Run on Q1 and Q2. Results in the journal.
+- Neural networks (PyTorch, home computer, no GPU) could not reliably learn RANDU's structure in its raw stream, an edge of about 0.06%: results ranged from z = -1.9 to +3.2 depending on training settings. A second challenge (predict each qubit from the others) overfitted: about 0.04 bits/shot lost against the bias baseline, a thousand times more than the planted structure it was meant to find. Finding: at this scale, a neural network is less sensitive than a count table and than the fixed tests of v1.1. The second challenge is dropped: the correlation map of v1.1 already does that job.
+- The pattern-memory predictor on controls (`data/ai/patterns_controls.log`):
+  - **C1 RANDU, raw stream: cracked.** L = 3 to 8: test part z = +3.5 to +4.7, other instance z = +7.9 to +13.3.
+  - **C3 os.urandom: never cracked** (extracted and raw, all 32 tests below the threshold; largest z = +2.2).
+  - **C2 Mersenne Twister: never cracked** (extracted and raw), as predicted.
+  - Seen on C1's extracted stream: cracked on the other instance only (z up to +478 at L = 24) but not on its own test part. RANDU seeds 1 and 3 are not independent: with this generator, seed 3 gives 3 times the seed-1 sequence, so instance b repeats a transformed copy of instance a. This is a flaw of the control pair, not of the method; Q1 and Q2 come from two physically separate machines.
+  - Also seen on C1's raw stream: long contexts (L = 12 to 24) score significantly *below* 50%. One-sided test, it never counts; reported for completeness.
