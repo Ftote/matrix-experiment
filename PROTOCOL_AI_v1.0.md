@@ -4,7 +4,7 @@
 Author: Tote
 Date: 7 December 2026
 
-Status: written after the method was tested on controls only (section 9). Becomes binding once validated by the author and timestamped in Bitcoin. Any change after that creates a new version. The quantum datasets Q1 and Q2 have not been read by any code of this follow-up: `code/ai/ai_data.py` refuses them until `PROTOCOL_AI_v1.0.md.ots` exists.
+Status: validated by the author on 7 December 2026, after the method was tested on controls only (section 9). Timestamped in Bitcoin before any quantum data is read. Any change after that creates a new version. The quantum datasets Q1 and Q2 have not been read by any code of this follow-up: `code/ai/ai_data.py` refuses them until `PROTOCOL_AI_v1.0.md.ots` exists.
 
 ---
 
