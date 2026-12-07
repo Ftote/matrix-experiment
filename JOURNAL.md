@@ -141,3 +141,11 @@ Diagnostics (`code/diagnostics/q_trace.py`, same method as `q1_trace.py`; `q_pai
 Stated openly: the prediction written before the analysis named the faulty qubits correctly for the drift and the neighbour pair, but not the 44-77 pair, which was explained only after the fact by comparing with the other chip.
 
 - Private GitHub repository created: `Ftote/matrix-experiment` (protocols, timestamp proofs, code, journal; `secret/` and `data/` excluded). `.gitattributes` keeps every file byte for byte, checked: the committed `PROTOCOL_v1.1.md` still hashes to `fd504edb…9366`.
+
+## 7 December 2026 (afternoon): AI follow-up, controls only
+
+- Tote picked three follow-ups: (1) a neural network that tries to predict the bits, (2) two machines at the same time, (3) "before the bit". Order validated by Tote: (1) first (no quota), then a small test job for (3), then the remaining quota split between (2) and (3).
+- Draft protocol `PROTOCOL_AI_v1.0.md` written and validated in substance by Tote. Not sealed yet: the code runs on controls first; quantum data stays closed (`code/ai/ai_data.py` refuses Q1 and Q2 until `PROTOCOL_AI_v1.0.md.ots` exists).
+- PyTorch 2.15 (CPU) installed. No Nvidia GPU; 16 GB RAM, about 3 GB free, so data is read from disk in pieces.
+- Draft fixes found while coding, before any run: the `cnn` model as first written saw only 61 bits, not 1,024 (now kernel 4, dilations 1, 4, 16, 64, 256: exactly 1,024); batch, early stopping, Bonferroni level (0.01/30) and the bias handling of challenge B on another machine written down precisely; two instances per control; control cross tests on 20M bits for run time. Speed measured on C1a: about 6.5 s per training step, about 35 min for a full pass.
+- Essential controls launched: A mlp on C1 raw (must crack), A mlp on C3 extracted (must not), B on C4 (no gain), B on C1 (must crack). Log: `data/ai/controls_essential.log`.
