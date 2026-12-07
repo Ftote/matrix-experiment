@@ -20,6 +20,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -110,6 +111,53 @@ def pairs(n_pairs, dry=False):
     print("quota left: account 3", remaining_seconds(s3)[0], "s, account 4", remaining_seconds(s4)[0], "s")
 
 
+def result_with_retries(job, tries=5):
+    """The raw-signal results are large (about 280 MB); a dropped connection is retried."""
+    for t in range(tries):
+        try:
+            return job.result()
+        except Exception as e:
+            print(f"  download failed ({type(e).__name__}), retry {t + 1}/{tries}", flush=True)
+            time.sleep(30)
+    raise RuntimeError("download failed after retries")
+
+
+def save_f3(job, order, isas, cal, sub, root, k, recovered=False):
+    bf_q = isas["H"].num_qubits
+    res = result_with_retries(job)
+    out = root / f"{k:04d}_{job.job_id()}"
+    out.mkdir()
+    parts = {"Z": [], "X": [], "H": []}
+    for i, c in enumerate(order):
+        parts[c].append(np.asarray(res[i].data.meas))
+    for c in ("Z", "X", "H"):
+        v = np.concatenate(parts[c])
+        assert v.shape == (SHOTS_F3[c], bf_q), v.shape
+        np.save(out / f"{c}.npy", v.astype(np.complex64))
+    (out / "calibration.json").write_text(json.dumps(cal, default=str))
+    meta = {"protocol": "followups v1.0", "followup": 3, "backend": "ibm_fez", "account": 4, "job_id": job.job_id(),
+            "submitted_utc": sub, "finished_utc": now(), "shots": SHOTS_F3, "pub_order": order, "meas_type": "kerneled",
+            "recovered_after_failed_download": recovered,
+            "metrics": metrics(job), "circuits_qasm3": {c: qasm3.dumps(isas[c]) for c in isas},
+            "sha256": {f: sha(out / f) for f in ("Z.npy", "X.npy", "H.npy", "calibration.json")}}
+    (out / "job.json").write_text(json.dumps(meta, indent=1, default=str))
+    print(f"  saved {out.name}, billed {meta['metrics'].get('usage', {}).get('qpu_charge_time_seconds')} s", flush=True)
+
+
+def recover(job_id):
+    """Re-downloads a finished follow-up 3 job whose download failed. The calibration saved is the
+    current one (the one at submission time was lost with the crash); this is recorded in job.json."""
+    s4 = connect(4)
+    bf = s4.backend("ibm_fez")
+    isas = {"Z": circuit(bf, None), "X": circuit(bf, "x"), "H": circuit(bf, "h")}
+    job = s4.job(job_id)
+    order = ["Z", "X"] + ["H"] * (SHOTS_F3["H"] // BLOCK_F3)
+    root = ROOT / "data" / "F3"
+    k = len([p for p in root.iterdir() if p.is_dir()])
+    created = str(job.metrics().get("timestamps", {}).get("created"))
+    save_f3(job, order, isas, calibration(bf), created, root, k, recovered=True)
+
+
 def beforebit(dry=False):
     s4 = connect(4)
     bf = s4.backend("ibm_fez")
@@ -133,34 +181,21 @@ def beforebit(dry=False):
         order = ["Z", "X"] + ["H"] * (SHOTS_F3["H"] // BLOCK_F3)
         job = sampler.run([(isas[c], None, BLOCK_F3) for c in order])
         print(f"[F3 job {k}] sent {job.job_id()}", flush=True)
-        res = job.result()
-        out = root / f"{k:04d}_{job.job_id()}"
-        out.mkdir()
-        parts = {"Z": [], "X": [], "H": []}
-        for i, c in enumerate(order):
-            parts[c].append(np.asarray(res[i].data.meas))
-        for c in ("Z", "X", "H"):
-            v = np.concatenate(parts[c])
-            assert v.shape == (SHOTS_F3[c], bf.num_qubits), v.shape
-            np.save(out / f"{c}.npy", v.astype(np.complex64))
-        (out / "calibration.json").write_text(json.dumps(cal, default=str))
-        meta = {"protocol": "followups v1.0", "followup": 3, "backend": "ibm_fez", "account": 4, "job_id": job.job_id(),
-                "submitted_utc": sub, "finished_utc": now(), "shots": SHOTS_F3, "pub_order": order, "meas_type": "kerneled",
-                "metrics": metrics(job), "circuits_qasm3": {c: qasm3.dumps(isas[c]) for c in isas},
-                "sha256": {f: sha(out / f) for f in ("Z.npy", "X.npy", "H.npy", "calibration.json")}}
-        (out / "job.json").write_text(json.dumps(meta, indent=1, default=str))
-        m = meta["metrics"]
-        print(f"  saved, billed {m.get('usage', {}).get('quantum_seconds', m) if isinstance(m, dict) else m}", flush=True)
+        save_f3(job, order, isas, cal, sub, root, k)
         k += 1
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["pairs", "beforebit", "check"])
+    ap.add_argument("what", choices=["pairs", "beforebit", "check", "recover"])
+    ap.add_argument("--job")
     ap.add_argument("--pairs", type=int, default=4)
     a = ap.parse_args()
     if a.what == "check":
         pairs(0, dry=True); beforebit(dry=True)
     else:
         require_seal()
-        pairs(a.pairs) if a.what == "pairs" else beforebit()
+        if a.what == "recover":
+            recover(a.job)
+        else:
+            pairs(a.pairs) if a.what == "pairs" else beforebit()

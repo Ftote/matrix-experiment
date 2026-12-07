@@ -131,7 +131,12 @@ def mixture_test(hz, hx, hh):
 
 def analyze_f3(jobs, neighbours=None):
     """jobs: list of dicts {"Z": (nZ, q), "X": (nX, q), "H": (nH, q)} complex arrays."""
-    q = jobs[0]["H"].shape[1]
+    jobs = iter(jobs)
+    first = next(jobs)
+    q = first["H"].shape[1]
+    import itertools
+    jobs = itertools.chain([first], jobs)
+    acc = {"R": [np.zeros(q), np.zeros((q, q))], "B": [np.zeros(q), np.zeros((q, q))], "n": 0}
     hist = {c: np.zeros((q, len(EDGES) - 1)) for c in "ZXH"}
     leak = {c: np.zeros(q) for c in "ZXH"}; count = {c: 0 for c in "ZXH"}
     resid_all, bits_all, lag = [], [], {"xy": np.zeros(q), "xx": np.zeros(q), "yy": np.zeros(q), "n": 0}
@@ -149,7 +154,9 @@ def analyze_f3(jobs, neighbours=None):
                     m = bit == v
                     mean = np.where(m.sum(0) > 0, (res * m).sum(0) / np.maximum(m.sum(0), 1), 0)
                     res = np.where(m, res - mean, res)
-                resid_all.append(res.astype(np.float32)); bits_all.append(bit)
+                for key, M in (("R", res), ("B", bit.astype(np.float64))):
+                    acc[key][0] += M.sum(0); acc[key][1] += M.T @ M
+                acc["n"] += len(res)
                 a, b = res[:-1], res[1:]
                 lag["xy"] += (a * b).sum(0); lag["xx"] += (a * a).sum(0); lag["yy"] += (b * b).sum(0); lag["n"] += len(a)
     out = {"3a": [], "3b": [], "3c": {}}
@@ -167,13 +174,13 @@ def analyze_f3(jobs, neighbours=None):
         p_flag = float(stats.fisher_exact([[kh, mh - kh], [kc, mc - kc]])[1]) if flag else 1.0
         out["3b"].append({"qubit": j, "Z": rz, "X": rx, "H": rh, "flag": flag, "flag_p": p_flag,
                           "flag_significant": flag and p_flag < ALPHA / q})
-    R = np.concatenate(resid_all).astype(np.float64); B = np.concatenate(bits_all).astype(np.float64)
-    n = len(R)
+    n = acc["n"]
     ntests = q * (q - 1) // 2 + q
     thr = stats.norm.isf(ALPHA / ntests / 2)
-    def zmap(M):
-        M = M - M.mean(0); s = np.sqrt((M * M).mean(0)); return (M.T @ M) / n / np.outer(s, s) * math.sqrt(n)
-    zr, zb = zmap(R), zmap(B)
+    def zmap(key):
+        s1, s2 = acc[key]; mu = s1 / n; cov = s2 / n - np.outer(mu, mu); sd = np.sqrt(np.diag(cov))
+        return cov / np.outer(sd, sd) * math.sqrt(n)
+    zr, zb = zmap("R"), zmap("B")
     iu = np.triu_indices(q, 1)
     links = []
     for k in np.flatnonzero(np.abs(zr[iu]) > thr):
@@ -197,7 +204,9 @@ def load_f2():
 
 
 def load_f3():
-    return [{c: np.load(f / f"{c}.npy") for c in "ZXH"} for f in sorted((ROOT / "data" / "F3").iterdir()) if f.is_dir()]
+    for f in sorted((ROOT / "data" / "F3").iterdir()):
+        if f.is_dir():
+            yield {c: np.load(f / f"{c}.npy") for c in "ZXH"}
 
 
 def chip_edges(cal_file):
