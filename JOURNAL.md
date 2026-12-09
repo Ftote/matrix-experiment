@@ -247,3 +247,10 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - **Primary test, positive minus negative: -0.0035 percentage points, p = 0.83. No effect of the tone of the request, within the reach of the test** (a difference of 0.05 points would have been found 9 times out of 10).
 - Secondary: positive minus neutral +0.015 points (p = 0.33), neutral minus negative -0.019 points (p = 0.22). Order positive > neutral > negative in 2 of 12 triplets (chance: 2 of 12). No qubit below 0.01/156.
 - Without the triplets with a calibration change (0 and 9, which includes the delayed session 9): -0.0076 points, p = 0.71. Same verdict.
+
+## 9 December 2026: publication, then the repeats test
+
+- Repository made public (github.com/Ftote/matrix-experiment), with a README, MIT license for the code and CC BY 4.0 for protocols, journal and data. History checked first: no key, no personal data; the six sealed protocols still match their SHA-256.
+- Data published on Zenodo: DOI 10.5281/zenodo.24989823 (raw IBM data of every study, controls, results, code snapshot; 10 files, 4.4 GB, md5 checked; local paths in logs replaced by ~).
+- New angle chosen by Tote: search for repeats ("the seed"). `PROTOCOL_REPEATS_v1.0.md` drafted and validated. Before sealing, the reach stated in the first draft was found wrong and corrected: a small state generator that runs once without completing its cycle creates no repeat, so the test detects a short cycle and a small pool of seeds, not a small state. Code `code/repeats/repeats.py`; checked on planted repeats (found exactly), then the five controls of section 5.4 on 14,976 generated streams of 25,000 bits (`data/analysis_repeats_controls.log`): os.urandom H0 kept (C/E from 0.90 to 1.06); short cycle detected (69,229 repeats at L = 64, 0.002 expected); seed pool detected (1,439 at L = 64); Java's generator and Mersenne Twister not detected, as stated. No quantum data read.
+- **Protocol sealed** (SHA-256 95c2c7f1...dbf0b), pending Bitcoin confirmation. The count on quantum data runs only after the anchor.
