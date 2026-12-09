@@ -224,3 +224,26 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - Tote's idea: test the spiritual claim that intention can influence chance. Discussed and decided by Tote: the request is always "a maximum of 1s"; what varies is the tone of the sentence (positive, neutral, negative); the sentence is written into the job by Tote himself at launch; the inner state is not prescribed nor measured. Before the protocol, the job to job drift of the proportion of 1s was measured on the already analyzed Q1 and Q2 data: about 6 times the pure chance spread, smaller on fez (consecutive jobs differ by 0.023 percentage points, 0.051 on kingston); hence back to back triplets in random order on ibm_fez.
 - **`PROTOCOL_INTENTION_v1.0.md` validated by Tote and sealed** (SHA-256 817e708128d6d30585ba0f70a0d686e8d482d92cb21cc9166c33b76f0e9e04c5), pending Bitcoin confirmation. Needs new IBM accounts (Tote creates them); accounts 2 and 4 are below the 60 s margin.
 - Code `code/intention/intention.py`: one session = one triplet, order drawn by `os.urandom` and logged before the first job, the script refuses any sentence other than the condition's, no proportion of 1s printed during collection. Self-test on simulated drifting jobs: without effect, 0.5% of 200 experiments below p = 0.01 (expected 1%); a planted difference of 0.05 percentage points is detected in 90% of 50. Circuit built on ibm_fez without sending anything.
+
+## 8 December 2026 (midday): intention test, session 0
+
+- Proof of `PROTOCOL_INTENTION_v1.0.md` complete: anchored in Bitcoin block 979233 (the local .ots file had not been upgraded yet).
+- Account 5 created by Tote: 600 s of quota.
+- Session 0 (triplet 0) on ibm_fez, account 5, order drawn by the computer: negative, neutral, positive. Jobs `dcbon04o36ts73d636u0` (negative), `dcboo0kaia7s73etb040` (neutral), `dcbor2saia7s73etb6u0` (positive), about 33 s each. No result shown.
+- **Deviation, reported openly:** the session ran from Claude's terminal, and the sentences were relayed from Tote's chat messages into the script. Negative: Tote first wrote "je veux un maximum de 1 mais je doute que cela ne fonctionne", then asked Claude to send the sealed sentence. Neutral: Tote wrote "un maximum de 1", and Claude sent the sealed sentence. Positive: typed by Tote word for word (the final full stop added by Claude, because the script's check counts it). The 6 minute gap between neutral and positive comes from this relay.
+- From session 1 on, by Tote's decision ("whether I paste the sentence or Claude sends it changes nothing, it is not the point of the experiment"), Claude's script sends each sealed sentence itself, in the order drawn by the computer. Deviation from section 3 of the protocol ("the author types one sentence himself"), reported openly.
+- Sessions 1 to 5 collected on account 5 (orders drawn by the computer: neutral/positive/negative, positive/negative/neutral, negative/positive/neutral, neutral/negative/positive, neutral/negative/positive), 15 jobs, all finished; 96 s left on account 5. Total so far: 6 triplets of 12. No result looked at.
+
+## 8 to 9 December 2026: sessions 6 to 11 (account 6)
+
+- Account 6 created by Tote: 600 s. Sessions 6, 7 and 8 collected without incident.
+- Session 9 (order positive, neutral, negative): positive saved; neutral `dcc1adcaia7s73etsapg` sent at 14:33 UTC, then the session script stopped on an IBM "401 invalid credentials" while polling (transient: the key worked again right after). The job waited in the ibm_fez queue and ran at 18:47 UTC, more than 4 hours after the positive job. A recovery script (same saving code, status polling with retries) saved it the next day, with the calibration taken at recovery time, and sent the negative job. A first recovery attempt was stopped by the PC (memory low) before anything was saved.
+- **Deviation, reported openly:** in session 9 the three jobs did not run back to back as section 3 intends. Kept, by Tote's decision, because no job failed (section 4 excludes a triplet only on failure); the analysis will also be reported without session 9.
+- Session 9 completed (neutral saved, negative `dcc8utg290vc7394urh0` sent and saved). Sessions 10 and 11 collected without incident. **Collection complete: 12 of 12 triplets, 36 jobs.** 96 s left on accounts 5 and 6. No result looked at yet.
+
+## 9 December 2026: intention test result (protocol section 5, `data/analysis/intention/`)
+
+- Mean proportion of 1s over 12 triplets: positive 50.4521%, neutral 50.4367%, negative 50.4556%.
+- **Primary test, positive minus negative: -0.0035 percentage points, p = 0.83. No effect of the tone of the request, within the reach of the test** (a difference of 0.05 points would have been found 9 times out of 10).
+- Secondary: positive minus neutral +0.015 points (p = 0.33), neutral minus negative -0.019 points (p = 0.22). Order positive > neutral > negative in 2 of 12 triplets (chance: 2 of 12). No qubit below 0.01/156.
+- Without the triplets with a calibration change (0 and 9, which includes the delayed session 9): -0.0076 points, p = 0.71. Same verdict.
