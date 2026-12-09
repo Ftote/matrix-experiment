@@ -120,11 +120,17 @@ def collect(account, part):
         time.sleep(5)
     if st != "DONE":
         sys.exit(f"Job {st}")
+    save_part(job, circs, out, account, part, sub, props)
+    print(f"Saved part {part}. Quota left: {remaining_seconds(s)[0]} s")
+
+
+def save_part(job, circs, out, account, part, sub, props, note=""):
+    from collect import now
     res = job.result()
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
     meta = []
     for k, (c, r) in enumerate(zip(circs, res)):
-        arr = r.data.meas.array  # (shots, bytes)
+        arr = getattr(r.data, c.cregs[0].name).array  # (shots, bytes); the register is "c"
         np.save(out / f"c{k:03d}.npy", arr)
         meta.append(dict(c.metadata, file=f"c{k:03d}.npy"))
     try:
@@ -133,9 +139,22 @@ def collect(account, part):
         metrics = {"error": type(e).__name__}
     (out / "job.json").write_text(json.dumps({"protocol": "cost v1.0", "account": account, "part": part,
         "job_id": job.job_id(), "submitted_utc": sub, "finished_utc": now(), "shots": SHOTS, "circuits": meta,
-        "metrics": metrics}, indent=1, default=str))
+        "metrics": metrics, "note": note}, indent=1, default=str))
     (out / "calibration.json").write_text(json.dumps(props.to_dict() if props else None, default=str))
-    print(f"Saved part {part}. Quota left: {remaining_seconds(s)[0]} s")
+
+
+def recover(account, part, job_id):
+    """Save a job that ran but was not saved (8 Dec 2026: the result register is "c", not "meas")."""
+    from collect import connect
+    s = connect(account); b = s.backend(BACKEND)
+    dz = design()
+    circs = circuits_for(dz, b, [0, 1] if part == 1 else [2, 3])
+    job = s.job(job_id)
+    m = job.metrics()
+    save_part(job, circs, DATA / f"part{part}", account, part, m.get("timestamps", {}).get("created"),
+              b.properties(refresh=True), note="saved by recover(): the first save failed on the register name; "
+              "calibration taken at recovery time; circuits rebuilt from design.json in the same order")
+    print(f"Recovered part {part} from {job_id}")
 
 
 # ---------------------------------------------------------------- analysis
@@ -235,8 +254,8 @@ def selftest():
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["check", "collect", "analyze", "selftest"])
-    ap.add_argument("--account", type=int); ap.add_argument("--part", type=int)
+    ap.add_argument("what", choices=["check", "collect", "recover", "analyze", "selftest"])
+    ap.add_argument("--account", type=int); ap.add_argument("--part", type=int); ap.add_argument("--job")
     a = ap.parse_args()
     if a.what == "check":
         from collect import connect
@@ -248,6 +267,8 @@ if __name__ == "__main__":
         print(f"OK: {len(c)} circuits, identical pulses across types; line of {len(dz['line'])} qubits starts {dz['line'][:8]}")
     elif a.what == "collect":
         collect(a.account, a.part)
+    elif a.what == "recover":
+        recover(a.account, a.part, a.job)
     elif a.what == "analyze":
         analyze()
     else:

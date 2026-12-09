@@ -262,3 +262,19 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - Checked before the protocol, sending nothing: all three types return to all zeros in exact simulation; compiled for ibm_fez at optimization level 0, the three types contain identical non rz instructions (60 circuits checked). Middle entanglement at d = 4, n = 8: A 0 bits, C 2 bits, B about 1 bit, so two comparisons test two kinds of saving.
 - Code `code/cost/` (circuits, collection, analysis). Self-test on simulated chips with realistic local noise, 1,600 shots: no saving, 0 of 40 flagged; a saving of 0.01 in ln F per qubit beyond 16 for B, 19 of 20; half of it, 9 of 20.
 - **`PROTOCOL_COST_v1.0.md` validated by Tote and sealed** (SHA-256 in `.sha256`), pending Bitcoin confirmation. Collection: two jobs, accounts 5 and 6.
+
+## 9 December 2026 (evening): anchors, collection
+
+- Both proofs (repeats and cost) anchored in Bitcoin blocks 979360, 979361, 979364 and 979382, upgraded by hand at 18:29 (Bali time). Cost collection (account 5 part 1, account 6 part 2) and the repeats count on quantum data launched right after, on Tote's go.
+
+### Repeats test result (`data/analysis/repeats/quantum_extracted.json`, log `data/analysis_repeats_quantum.log`)
+
+- 14,976 streams (96 jobs x 156 qubits), 373,665,184 extracted bits. C(L)/E(L) from 0.78 to 1.02 for L = 32 to 52; 0 repeats at L = 56, 60, 64 (0.48, 0.03, 0.002 expected). p(48) = 0.86, p(56) = p(64) = 1. **H0 kept: no excess of repeats.** No short cycle, no small pool of seeds, within the reach stated in section 2. The quantum curve is indistinguishable from os.urandom's.
+
+### Cost test
+
+- Both jobs ran (`dccirdso4aoc73fg4s20` account 5, `dccis0qhqbjc73ach6u0` account 6; 27 s billed each) but the save step failed: the result register is named "c", not "meas" as in the earlier circuits. Fixed (`save_part`), and both results downloaded again from IBM (`cost.py recover`), calibration taken at recovery time. The 120 circuits stored by IBM were checked identical, instruction by instruction, to the circuits rebuilt from `design.json`.
+- **Primary analysis (section 5): 1 flag of 8 → candidate.** Cost comparison, d = 6, n = 32: R_B = ln F_B - ln F_C = 0.28, below the line extrapolated from n = 4, 8, 16 (1.05), bootstrap p = 0.0005 (level 0.00125). The 3 other usable checks are not flagged (entanglement d = 2, n = 32: p = 0.0046). n = 64 is out of reach in every comparison (F below 1% for C).
+- Traced at once (section 6.4, `code/diagnostics/cost_trace.py`, `data/diagnostics/cost_trace.txt`): the line was the longest path from qubit 0 and was **not** cleaned of faulty qubits, a design mistake. Positions 8 to 15 contain the cz 27-28 with a 9.9% error (typical: 0.2%) and qubit 11 with a 45% readout error. The success of every type drops sharply when n goes from 8 to 16, as those positions enter the circuit, so the line fitted on n = 4, 8, 16 is made steep by the hardware and the n = 32 point falls below it. Qubit by qubit, the most failing positions at n = 32 are 8, 9, 10, 11 and 15 for every type.
+- Direction: at every size and depth B succeeds **more** often than C (ln F_B/F_C from +0.04 to +2.2), the opposite of a simulator saving on generic (non Clifford) states; the difference itself is a known physical effect (errors spread differently in Clifford mirror circuits).
+- **Status: candidate explained by the hardware (one faulty stretch of the line).** Not an anomaly. A clean test needs a line that avoids faulty qubits and couplers, chosen from the calibration before collection: a new protocol version.
