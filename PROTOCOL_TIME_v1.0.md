@@ -4,7 +4,7 @@
 Author: Tote
 Date: 9 December 2026
 
-Status: draft, to be validated by the author. Once validated it is timestamped in Bitcoin; the spectra of quantum data are computed only after the proof is anchored in a Bitcoin block. The controls of section 5.3 are run before sealing, on simulated chips only. Any change after that creates a new version.
+Status: validated by the author on 9 December 2026. Timestamped in Bitcoin; the spectra of quantum data are computed only after the proof is anchored in a Bitcoin block. The controls of section 5.3 are run before sealing, on simulated chips only. Any change after that creates a new version.
 
 ---
 

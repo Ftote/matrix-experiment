@@ -290,3 +290,11 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
   - Where: at n = 40, d = 2, the largest single C minus B excess is position 4 (qubit 38, +0.11 error rate), which enters the circuit at n = 8, exactly where the jump happens. Section 6.4 case: one qubit explains the shape.
   - Drift: both jobs show the same curve (d = 2, n = 40: +0.36 and +0.33).
 - **Status: candidate explained by the hardware (one qubit bending the fitted trend, plus the known Clifford vs generic difference in coherent error buildup).** Not an anomaly. Two runs of the cost test, two lines, same outcome: the expensive states are never handled worse than the cheap ones.
+
+## 9 December 2026 (night): time test, sealed
+
+- Angle 2 (other random sources) set aside for now: the old ANU endpoint no longer answers and the new one needs a key; the NIST beacon value is a SHA-512 output, which would erase any trace of the physical source. Planned instead: a simultaneity test with ANU once Tote has a key.
+- Angle 3, randomness and time: a hidden clock would show as a periodic change of the probability of 1 inside the jobs. `PROTOCOL_TIME_v1.0.md`, code `code/time/timeclock.py`. Spectrum of raw bits from 0.5 to 1,914 Hz on Q1 (ibm_kingston, discovery) and Q2 (ibm_fez, replication), known hardware lines (60 Hz and aliases, pulse tube, control sequence, single qubits) sorted out by rules fixed in advance. Before sealing, only metadata of Q1 and Q2 were read (shot counts, execution times, array shapes); no spectrum of quantum data was computed.
+- Self-test on simulated chips (`data/analysis_time_selftest.log`): no clock, 0 of 10 with an unexplained flag (60 Hz line found and labelled 10 of 10); a clock of plus or minus 0.2% on every qubit, 10 of 10; 0.1%, 6 of 10; 0.07%, 0 of 10; 0.2% on 10% of the qubits, 0 of 10.
+- **Validated by Tote and sealed** (SHA-256 087528cd…2497), pending Bitcoin confirmation.
+- IBM account 7 added (600 s, sees ibm_fez, ibm_kingston and ibm_marrakesh).
