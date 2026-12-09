@@ -39,7 +39,7 @@ The repository stores files byte for byte (`.gitattributes`), so the hashes matc
 ## Code and data
 
 - `code/`: collection from IBM (`collect.py`, `followups/`, `intention/`), test chain and analyses, diagnostics. Python 3 with qiskit and qiskit-ibm-runtime. The NIST and TestU01 suites run in the Docker image built from `docker/`.
-- Raw data (bits and analog signal from IBM, about 4 GB) and results are archived on Zenodo, given their size. IBM API keys are never stored in the repository.
+- Raw data (bits and analog signal from IBM, about 4 GB) and results are archived on Zenodo, given their size: [doi.org/10.5281/zenodo.24989823](https://doi.org/10.5281/zenodo.24989823). IBM API keys are never stored in the repository.
 
 ## License
 
