@@ -322,3 +322,10 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
   - T1: every pair below the Tsirelson bound 2.828 (highest 2.745); pooled z = -146, highest pair z = -11.5 (level +3.39). Nothing above quantum.
   - T2: the four leak tests, entangled minus control, are all within 1 standard error of zero (excess -0.10% to +0.08%, z from -0.97 to +0.81; level 3.58). Raw shifts in both kinds of circuit are about 0.1%, the crosstalk scale, and equal between entangled and control pairs.
 - Reading: entanglement on a fresh machine has exactly the quantum shape, as strong as the hardware losses allow and silent: no leak down to about 0.2 to 0.3% of the odds.
+
+## 10 December 2026: simultaneity test (IBM x ANU), sealed
+
+- ANU key obtained by Tote (free plan: 100 requests a month, 1 per second), stored in `secret/`. Requests used before sealing: up to 2 refused while the plan was activating, 1 of 4 numbers to check the key, 1 full size request (1,024 x 160 bits) to learn the request size (`data/anu_probe/`, not used in the test).
+- `PROTOCOL_SIMUL_v1.0.md`, code `code/anu/simul.py`: one IBM job with ANU requests once a second during it; agreement of IBM and ANU bits at lags within 2 s compared to lags of 5 s or more. Run 1 ibm_fez (account 5), run 2 ibm_kingston (account 6).
+- Design change before sealing: the first statistic pooled all lags within 2 s and diluted a link at one lag (a 0.2% link seen 7 of 20); replaced by a scan of the 9 lags with Bonferroni. Self-test (`data/analysis_simul_selftest.log`): no link, 0 of 40 flagged; 0.2% link, 16 of 20 (17 of 20 with the timing off by 1.5 s); 0.1%, 3 of 20.
+- **Validated by Tote and sealed**, pending Bitcoin confirmation.
