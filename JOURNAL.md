@@ -335,3 +335,8 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - Angle 5, delayed choice quantum eraser: does a signal recorded before a later quantum coin decides "erase" or "read the mark" depend on that coin? `PROTOCOL_ERASER_v1.0.md`, code `code/eraser/eraser.py`, ibm_marrakesh, 12 triples, dynamic circuit (the chip decides the erasure at run time from the coin).
 - Exact simulation: recorded signal at 0.5 for both choices at every phase; fringes complete once sorted by the erased witness. Pilot (account 3, `dcd1uqo290vc7396cppg`, 1,000 shots, 2 s billed, data not analyzed): 0.28 ms per shot. Collection fixed at 2 parts x 16 circuits x 4,000 shots, accounts 2 and 1 (account 7 kept). Self-test (`data/analysis_eraser_selftest.log`): no leak, 0 of 40; leak 1%, 20 of 20; 0.5%, 12 of 20.
 - **Validated by Tote and sealed**, pending Bitcoin confirmation.
+
+## 10 December 2026: simultaneity test, run 1, timing problem
+
+- `PROTOCOL_SIMUL_v1.0.md.ots` anchored in Bitcoin block 979500. Run 1 launched at 12:27 Bali time on ibm_fez (account 5): job `dcd2kfco4aoc73fgubc0`, 34 min in queue, reported RUNNING at 05:01:03 UTC and DONE at 05:07:04 UTC. 40 ANU requests were made from 05:01:04 to 05:02:15 UTC (about 1.8 s apart, the API answering in about 1.5 s). IBM quota left on account 5: 17 s.
+- Problem: IBM did not return the execution window of the shots (no `execution_spans` in the result metadata), and the job stayed RUNNING for 6 minutes for 26 s of shots. The protocol's fallback places the shots from the start time; here the shots could lie anywhere in those 6 minutes, so whether they overlap the 71 s of ANU requests cannot be known. Run 2 is held; nothing has been analyzed.
