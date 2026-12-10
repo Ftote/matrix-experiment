@@ -341,3 +341,13 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - `PROTOCOL_SIMUL_v1.0.md.ots` anchored in Bitcoin block 979500. Run 1 launched at 12:27 Bali time on ibm_fez (account 5): job `dcd2kfco4aoc73fgubc0`, 34 min in queue, reported RUNNING at 05:01:03 UTC and DONE at 05:07:04 UTC. 40 ANU requests were made from 05:01:04 to 05:02:15 UTC (about 1.8 s apart, the API answering in about 1.5 s). IBM quota left on account 5: 17 s.
 - Problem: IBM did not return the execution window of the shots (no `execution_spans` in the result metadata), and the job stayed RUNNING for 6 minutes for 26 s of shots. The protocol's fallback places the shots from the start time; here the shots could lie anywhere in those 6 minutes, so whether they overlap the 71 s of ANU requests cannot be known. Run 2 is held; nothing has been analyzed.
 - **Closed as inconclusive** (section 5.2 of the protocol: the overlap of the ANU requests with the IBM shots cannot be established). The free IBM plan does not report when the shots run inside the job's running window, so a test at the scale of one second is not feasible with it. Run 1 data kept as collected and not analyzed; run 2 not sent (account 6 quota and about 55 ANU requests left).
+
+## 10 December 2026 (evening): eraser test, collection
+
+- `PROTOCOL_ERASER_v1.0.md.ots` anchored in Bitcoin block 979506 (checked 19:34 Bali time). Collection launched right after, on Tote's earlier go.
+- Part 1, account 2, ibm_marrakesh: `dcd8t2ahqbjc73adlj5g`, 16 circuits x 4,000 shots, 5 min RUNNING, 20 s billed; 20 s left on account 2.
+- Part 2, account 1, ibm_marrakesh: `dcd8vmso4aoc73fh96ng`, 11 min RUNNING, 20 s billed; 15 s left on account 1.
+- **Result (`data/analysis_eraser.log`): H0 kept, the past does not know the later choice.**
+  - Chain works: once sorted by the erased witness, the fringes come back (visibility 0.77 in the marked circuits; 0.001 in the control, as designed).
+  - T1, the recorded signal against the later coin: mean shift +0.18% (z = 1.60) and fringe shift +0.21% (z = 1.33) in the marked circuits; control +0.12% (z = 1.44) and -0.03% (z = -0.34). All under the level z = 2.81. Not flagged.
+- Reading: on a real chip, the delayed choice to erase or keep the mark leaves no trace on the signal recorded before it, down to about 0.5% of the odds (self-test sensitivity). All five angles of 9 December are now closed: no anomaly.
