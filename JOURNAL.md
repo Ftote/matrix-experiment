@@ -313,3 +313,12 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - Angle 4, Bell / CHSH: does entanglement have exactly the quantum shape? T1, S above the Tsirelson bound 2.828; T2, a leak (one side's odds moving with the other side's setting) larger in entangled pairs than in non entangled control pairs. `PROTOCOL_BELL_v1.0.md`, code `code/bell/bell.py`. Machine ibm_marrakesh (new to the experiment), account 7, 24 clean isolated pairs in parallel, 8 circuits, two parts of 20,000 shots.
 - Before sealing: the first control circuit (Alice on X, Bob on Z) did not give 50/50 in every setting; the simulated self-test flagged leaks that were not there (22 of 50). Replaced by both control qubits on the Y axis (50/50 in every setting). Exact simulation: S = 2.8284 for entangled pairs, 0 for the control, every single side 50/50. Self-test (`data/analysis_bell_selftest.log`): no false flag with crosstalk up to 2%; a leak of 0.2% seen 32 of 50; T1 sees only an excess above about 20% on realistic pairs (losses hide smaller ones).
 - **Validated by Tote and sealed**, pending Bitcoin confirmation.
+
+## 10 December 2026: Bell test result
+
+- `PROTOCOL_BELL_v1.0.md.ots` anchored in Bitcoin block 979490 (checked 10:44 Bali time). Collection right after on ibm_marrakesh, account 7: `dcd14kahqbjc73ad8oug` (part 1) and `dcd15bqhqbjc73ad8q3g` (part 2, 13 min in queue), 8 circuits x 20,000 shots each on 24 pairs; 510 s left on account 7.
+- **Result (`data/analysis/bell/result.json`, `data/analysis_bell.log`): H0 kept, quantum as expected.**
+  - Chain works: pooled S = 2.602 +- 0.0015, far above the classical limit 2 (23 of 24 pairs above 2.4; one pair, qubits 17 and 27, at 1.75: a poor pair, reported, no effect on the decision).
+  - T1: every pair below the Tsirelson bound 2.828 (highest 2.745); pooled z = -146, highest pair z = -11.5 (level +3.39). Nothing above quantum.
+  - T2: the four leak tests, entangled minus control, are all within 1 standard error of zero (excess -0.10% to +0.08%, z from -0.97 to +0.81; level 3.58). Raw shifts in both kinds of circuit are about 0.1%, the crosstalk scale, and equal between entangled and control pairs.
+- Reading: entanglement on a fresh machine has exactly the quantum shape, as strong as the hardware losses allow and silent: no leak down to about 0.2 to 0.3% of the odds.
