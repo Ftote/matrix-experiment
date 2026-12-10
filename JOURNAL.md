@@ -329,3 +329,9 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - `PROTOCOL_SIMUL_v1.0.md`, code `code/anu/simul.py`: one IBM job with ANU requests once a second during it; agreement of IBM and ANU bits at lags within 2 s compared to lags of 5 s or more. Run 1 ibm_fez (account 5), run 2 ibm_kingston (account 6).
 - Design change before sealing: the first statistic pooled all lags within 2 s and diluted a link at one lag (a 0.2% link seen 7 of 20); replaced by a scan of the 9 lags with Bonferroni. Self-test (`data/analysis_simul_selftest.log`): no link, 0 of 40 flagged; 0.2% link, 16 of 20 (17 of 20 with the timing off by 1.5 s); 0.1%, 3 of 20.
 - **Validated by Tote and sealed**, pending Bitcoin confirmation.
+
+## 10 December 2026: eraser test, sealed
+
+- Angle 5, delayed choice quantum eraser: does a signal recorded before a later quantum coin decides "erase" or "read the mark" depend on that coin? `PROTOCOL_ERASER_v1.0.md`, code `code/eraser/eraser.py`, ibm_marrakesh, 12 triples, dynamic circuit (the chip decides the erasure at run time from the coin).
+- Exact simulation: recorded signal at 0.5 for both choices at every phase; fringes complete once sorted by the erased witness. Pilot (account 3, `dcd1uqo290vc7396cppg`, 1,000 shots, 2 s billed, data not analyzed): 0.28 ms per shot. Collection fixed at 2 parts x 16 circuits x 4,000 shots, accounts 2 and 1 (account 7 kept). Self-test (`data/analysis_eraser_selftest.log`): no leak, 0 of 40; leak 1%, 20 of 20; 0.5%, 12 of 20.
+- **Validated by Tote and sealed**, pending Bitcoin confirmation.

@@ -4,7 +4,7 @@
 Author: Tote
 Date: 10 December 2026
 
-Status: draft, to be validated by the author. Once validated it is timestamped in Bitcoin; no data is collected before the proof is anchored in a Bitcoin block. The controls of section 5.3 were run before sealing, on simulated chips only; a pilot job measured the cost of a shot (section 4). Any change after that creates a new version.
+Status: validated by the author on 10 December 2026. Timestamped in Bitcoin; no data is collected before the proof is anchored in a Bitcoin block. The controls of section 5.3 were run before sealing, on simulated chips only; a pilot job measured the cost of a shot (section 4). Any change after that creates a new version.
 
 ---
 
