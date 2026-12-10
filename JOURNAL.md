@@ -298,3 +298,12 @@ Diagnostics (descriptive, after the primary analysis; code in `code/diagnostics/
 - Self-test on simulated chips (`data/analysis_time_selftest.log`): no clock, 0 of 10 with an unexplained flag (60 Hz line found and labelled 10 of 10); a clock of plus or minus 0.2% on every qubit, 10 of 10; 0.1%, 6 of 10; 0.07%, 0 of 10; 0.2% on 10% of the qubits, 0 of 10.
 - **Validated by Tote and sealed** (SHA-256 087528cd…2497), pending Bitcoin confirmation.
 - IBM account 7 added (600 s, sees ibm_fez, ibm_kingston and ibm_marrakesh).
+
+## 10 December 2026: time test result
+
+- `PROTOCOL_TIME_v1.0.md.ots` anchored in Bitcoin block 979441 (checked 08:14 Bali time); analysis run right after. First run computed the spectra but failed while saving (a 32 bit float the JSON writer refused); fixed with a cast in `timeclock.py`, no change of method, and run again.
+- **Result (`data/analysis/time/result.json`, `data/analysis_time.log`): H0 kept, no unexplained clock.**
+  - Q1 (ibm_kingston): 12 flags of about 50,000 frequencies (threshold z = 5.07, robust sigma 0.0156, close to the 1/sqrt(4,056) of pure randomness). 3 lie in the pulse tube band (2.30, 2.72, 5.48 Hz). 9 have no known cause, but every one of the 12 is carried by 5 qubits or fewer (share of the excess 0.91 to 1.16), so each is local hardware. Only one replicates in time on Q2 (2.72 Hz, z = 8.9 on fez): pulse tube band, and local too.
+  - Q2 (ibm_fez), scanned on its own (decides nothing): 18 flags, the strongest at 880.4 Hz (z = 44). Descriptive check (`data/diagnostics/time_q2_where.txt`): the 5 strongest Q2 flags are each carried by 5 qubits or fewer too.
+  - No 60 Hz line on either machine, and no peak shared across the chip.
+- Reading: the chips have narrow rhythms, but each belongs to a handful of qubits and differs from one machine to the other: defects of individual qubits, not a clock of the whole system. A clock moving the odds of the whole chip by about 0.1 to 0.2% would have been seen.

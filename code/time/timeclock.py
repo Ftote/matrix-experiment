@@ -130,7 +130,7 @@ def analyze():
         spec[ds] = (S, f, z)
         np.save(OUT / f"{ds}_spectrum.npy", np.vstack([f, S, z]))
         report[ds] = {
-            "streams": K, "bins_tested": nb, "z_threshold": zstar, "robust_sigma": sigma,
+            "streams": K, "bins_tested": nb, "z_threshold": zstar, "robust_sigma": float(sigma),
             "shots_per_second": fs,
             "flags": [{"bin": int(k), "hz": float(f[k]), "z": float(z[k]), "excess": float(S[k] - 1),
                        "known_cause": known_cause(float(f[k]), fs, z, f)} for k in idx],
